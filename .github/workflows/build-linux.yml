@@ -1,0 +1,57 @@
+name: Build Linux Binaries
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure git HTTPS rewrite for submodules
+        run: git config --global url."https://github.com/".insteadOf "git@github.com:"
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Build UI
+        run: |
+          npm --prefix=./ui ci
+          npm --prefix=./ui run build
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: "go.mod"
+
+      - name: Build Linux binaries (amd64 & arm64)
+        env:
+          CGO_ENABLED: 0
+          GOOS: linux
+        run: |
+          mkdir -p dist
+          GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/certimate_linux_amd64 .
+          GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/certimate_linux_arm64 .
+          chmod +x dist/certimate_linux_amd64 dist/certimate_linux_arm64
+          ls -lh dist/
+
+      - name: Upload Linux binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: certimate-linux-binaries
+          path: dist/certimate_linux_*
+          retention-days: 30

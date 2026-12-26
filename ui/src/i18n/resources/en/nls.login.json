@@ -13,5 +13,16 @@
     "submit": {
       "button": "Log-in"
     }
+  },
+
+  "casdoor": {
+    "checking": "Checking SSO configuration ...",
+    "redirecting": "Redirecting to Casdoor SSO ...",
+    "exchanging": "Completing Casdoor SSO sign-in ...",
+    "logged_out": "You have been signed out.",
+    "button": "Sign in with Casdoor",
+    "retry_button": "Retry Casdoor Sign-in",
+    "use_local": "Sign in with local account & password",
+    "error_title": "Casdoor SSO Sign-in Failed"
   }
 }

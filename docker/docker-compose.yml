@@ -9,4 +9,12 @@ services:
       - /etc/localtime:/etc/localtime:ro
       - /etc/timezone:/etc/timezone:ro
       - ./data:/app/pb_data
+    # 可选：启用 Casdoor SSO 单点登录（取消注释并填入真实值，切勿提交密钥到仓库）
+    # environment:
+    #   - CERTIMATE_CASDOOR_ENABLED=true
+    #   - CERTIMATE_CASDOOR_ENDPOINT=https://casdoor.example.com
+    #   - CERTIMATE_CASDOOR_CLIENT_ID=your-client-id
+    #   - CERTIMATE_CASDOOR_CLIENT_SECRET=your-client-secret
+    #   - CERTIMATE_CASDOOR_REDIRECT_URL=https://certimate.example.com/api/auth/casdoor/callback
+    #   - CERTIMATE_CASDOOR_ALLOWED_EMAILS=admin@example.com
     restart: unless-stopped

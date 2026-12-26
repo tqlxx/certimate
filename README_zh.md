@@ -95,6 +95,79 @@ docker run -d \
 
 即刻使用 Certimate。或者阅读文档中的其他内容以了解更多。
 
+## 🔐 扩展功能说明（本仓库）
+
+本仓库（[tqlxx/certimate](https://github.com/tqlxx/certimate)）在原版基础上新增了以下功能，且**完全兼容原有 `_superusers` 账户与 PocketBase 数据**：
+
+### 1. Casdoor SSO 单点登录
+
+代码内**不内置任何真实密钥或实例地址**，请通过环境变量在运行环境中配置：
+
+| 环境变量 | 必填 | 说明 |
+| --- | --- | --- |
+| `CERTIMATE_CASDOOR_ENDPOINT` | 是 | Casdoor 服务地址，例如 `https://casdoor.example.com` |
+| `CERTIMATE_CASDOOR_CLIENT_ID` | 是 | Casdoor 应用的 Client ID |
+| `CERTIMATE_CASDOOR_CLIENT_SECRET` | 是 | Casdoor 应用的 Client Secret |
+| `CERTIMATE_CASDOOR_ENABLED` | 否 | 显式开关（`true`/`false`）；未设置时，只要上述三项均非空即自动启用 |
+| `CERTIMATE_CASDOOR_REDIRECT_URL` | 否 | 自定义回调 URL；留空时根据请求协议和 Host 自动生成 |
+| `CERTIMATE_CASDOOR_ALLOWED_EMAILS` | 否 | 允许登录的邮箱白名单（英文逗号分隔）；留空表示不限制 |
+
+- **Casdoor 后台「重定向 URLs」填写格式**：
+  - 生产环境：`https://<你的Certimate域名>/api/auth/casdoor/callback`
+  - 本地测试：`http://127.0.0.1:8090/api/auth/casdoor/callback`
+- **登录兼容与回退**：
+  - 启用 Casdoor 后访问 `/#/login` 会自动跳转 SSO 登录；退出登录跳转 `/#/login?logged_out=1` 避免循环重定向。
+  - 原有邮箱密码登录仍保留，访问 **`/#/login?local=1`** 即可使用。
+  - 回调时会按邮箱查找既有 `_superusers` 记录且不会修改其密码或数据；仅在邮箱不存在时才创建带随机密码的新账户。
+- **Linux 启动示例**：
+
+```bash
+export CERTIMATE_CASDOOR_ENDPOINT="https://casdoor.example.com"
+export CERTIMATE_CASDOOR_CLIENT_ID="your-client-id"
+export CERTIMATE_CASDOOR_CLIENT_SECRET="your-client-secret"
+# 可选
+# export CERTIMATE_CASDOOR_REDIRECT_URL="https://certimate.example.com/api/auth/casdoor/callback"
+# export CERTIMATE_CASDOOR_ALLOWED_EMAILS="admin@example.com"
+
+chmod +x ./certimate_linux_amd64
+./certimate_linux_amd64 serve --http 0.0.0.0:8090
+```
+
+- **Docker 启动示例**：
+
+```bash
+docker run -d \
+  --name certimate \
+  --restart unless-stopped \
+  -p 8090:8090 \
+  -e CERTIMATE_CASDOOR_ENDPOINT="https://casdoor.example.com" \
+  -e CERTIMATE_CASDOOR_CLIENT_ID="your-client-id" \
+  -e CERTIMATE_CASDOOR_CLIENT_SECRET="your-client-secret" \
+  -v $(pwd)/data:/app/pb_data \
+  certimate/certimate:latest
+```
+
+### 2. 侧边栏 DNS 解析记录管理（`/dns`）
+
+- 侧边栏新增 **`/dns`** 菜单，直接复用已有 `access` 集合中的 DNS 服务商凭证管理解析记录（增删改查）。
+- 覆盖全部 **72 个** DNS 提供商（69 个完整 DNS CRUD 适配器；`acmedns`、`acmehttpreq`、`anyns` 为仅支持 ACME 协议的提供商，页面会明确提示不支持直接管理记录）。
+
+### 3. Linux 二进制获取与源码构建
+
+- **GitHub Actions 自动构建**：每次推送至 `main` 分支会触发 `Build Linux Binaries` 工作流，在 Actions 页面的 Artifacts 中下载 `certimate-linux-binaries`（含 `certimate_linux_amd64` 与 `certimate_linux_arm64`）。
+- **本地/Linux 源码构建**：
+
+```bash
+git config --global url."https://github.com/".insteadOf "git@github.com:"
+git submodule update --init --depth 1 pkg/sdk3rd-forked
+
+npm --prefix=./ui ci
+npm --prefix=./ui run build
+
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/certimate_linux_amd64 .
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/certimate_linux_arm64 .
+```
+
 ## 📄 使用手册
 
 请访问文档站 [docs.certimate.me](https://docs.certimate.me/) 以阅读使用手册。

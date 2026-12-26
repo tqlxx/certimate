@@ -6,6 +6,7 @@ import AuthLayout from "@/pages/AuthLayout";
 import CertificateList from "@/pages/certificates/CertificateList";
 import ConsoleLayout from "@/pages/ConsoleLayout";
 import Dashboard from "@/pages/dashboard/Dashboard";
+import DnsRecordList from "@/pages/dns/DnsRecordList";
 import ErrorLayout from "@/pages/ErrorLayout";
 import Login from "@/pages/login/Login";
 import PresetList from "@/pages/presets/PresetList";
@@ -42,6 +43,10 @@ export const router = createHashRouter([
       {
         path: "/certificates",
         element: <CertificateList />,
+      },
+      {
+        path: "/dns",
+        element: <DnsRecordList />,
       },
       {
         path: "/workflows",

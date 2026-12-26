@@ -95,6 +95,79 @@ Default administrator account:
 
 Work with Certimate right now. Or read other content in the documentation to learn more.
 
+## 🔐 Fork Enhancements
+
+This repository ([tqlxx/certimate](https://github.com/tqlxx/certimate)) adds the following enhancements while keeping existing `_superusers` accounts and PocketBase data completely untouched:
+
+### 1. Casdoor SSO Login
+
+**No real secrets or instance URLs are hardcoded in the repository.** Configure Casdoor strictly via environment variables at runtime:
+
+| Environment Variable | Required | Description |
+| --- | --- | --- |
+| `CERTIMATE_CASDOOR_ENDPOINT` | Yes | Casdoor server URL, e.g. `https://casdoor.example.com` |
+| `CERTIMATE_CASDOOR_CLIENT_ID` | Yes | Casdoor application Client ID |
+| `CERTIMATE_CASDOOR_CLIENT_SECRET` | Yes | Casdoor application Client Secret |
+| `CERTIMATE_CASDOOR_ENABLED` | No | Explicit toggle (`true`/`false`); when unset, auto-enabled if the three variables above are all set |
+| `CERTIMATE_CASDOOR_REDIRECT_URL` | No | Custom callback URL; defaults to `{scheme}://{host}/api/auth/casdoor/callback` |
+| `CERTIMATE_CASDOOR_ALLOWED_EMAILS` | No | Optional comma-separated email allowlist |
+
+- **Redirect URLs to add in Casdoor**:
+  - Production: `https://<your-certimate-domain>/api/auth/casdoor/callback`
+  - Local testing: `http://127.0.0.1:8090/api/auth/casdoor/callback`
+- **Compatibility & fallback**:
+  - When enabled, `/#/login` automatically redirects to Casdoor SSO; signing out redirects to `/#/login?logged_out=1` to avoid redirect loops.
+  - Original email/password login remains available at **`/#/login?local=1`**.
+  - Existing `_superusers` passwords and data are never modified; a new record with a random password is only created if the email does not yet exist.
+- **Linux startup example**:
+
+```bash
+export CERTIMATE_CASDOOR_ENDPOINT="https://casdoor.example.com"
+export CERTIMATE_CASDOOR_CLIENT_ID="your-client-id"
+export CERTIMATE_CASDOOR_CLIENT_SECRET="your-client-secret"
+# Optional
+# export CERTIMATE_CASDOOR_REDIRECT_URL="https://certimate.example.com/api/auth/casdoor/callback"
+# export CERTIMATE_CASDOOR_ALLOWED_EMAILS="admin@example.com"
+
+chmod +x ./certimate_linux_amd64
+./certimate_linux_amd64 serve --http 0.0.0.0:8090
+```
+
+- **Docker startup example**:
+
+```bash
+docker run -d \
+  --name certimate \
+  --restart unless-stopped \
+  -p 8090:8090 \
+  -e CERTIMATE_CASDOOR_ENDPOINT="https://casdoor.example.com" \
+  -e CERTIMATE_CASDOOR_CLIENT_ID="your-client-id" \
+  -e CERTIMATE_CASDOOR_CLIENT_SECRET="your-client-secret" \
+  -v $(pwd)/data:/app/pb_data \
+  certimate/certimate:latest
+```
+
+### 2. DNS Record Management (`/dns`)
+
+- Adds a **`/dns`** sidebar entry that reuses existing DNS provider credentials stored in `access` for listing, creating, updating, and deleting DNS records.
+- Covers all **72** DNS providers (69 full DNS CRUD adapters; `acmedns`, `acmehttpreq`, and `anyns` are ACME-only providers and clearly flagged as unsupported for record CRUD).
+
+### 3. Linux Binaries & Building from Source
+
+- **GitHub Actions artifact**: Every push to `main` runs the `Build Linux Binaries` workflow and uploads `certimate-linux-binaries` (`certimate_linux_amd64` and `certimate_linux_arm64`).
+- **Build from source on Linux**:
+
+```bash
+git config --global url."https://github.com/".insteadOf "git@github.com:"
+git submodule update --init --depth 1 pkg/sdk3rd-forked
+
+npm --prefix=./ui ci
+npm --prefix=./ui run build
+
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/certimate_linux_amd64 .
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/certimate_linux_arm64 .
+```
+
 ## 📄 Documentation
 
 For full documentation, please visit [docs.certimate.me](https://docs.certimate.me/).

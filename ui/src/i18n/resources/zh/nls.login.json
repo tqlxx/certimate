@@ -13,5 +13,16 @@
     "submit": {
       "button": "登录"
     }
+  },
+
+  "casdoor": {
+    "checking": "正在检测单点登录配置 ……",
+    "redirecting": "正在跳转至 Casdoor 单点登录 ……",
+    "exchanging": "正在完成 Casdoor 单点登录 ……",
+    "logged_out": "您已退出登录。",
+    "button": "使用 Casdoor 登录",
+    "retry_button": "使用 Casdoor 重新登录",
+    "use_local": "使用原有账号密码登录",
+    "error_title": "Casdoor 单点登录失败"
   }
 }

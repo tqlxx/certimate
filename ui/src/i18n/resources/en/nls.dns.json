@@ -1,0 +1,73 @@
+{
+  "$ns": "dns",
+
+  "page": {
+    "heading": "DNS Records",
+    "subheading": "Reuse configured DNS provider credentials to list, add, edit, and delete DNS records."
+  },
+
+  "selector": {
+    "access_placeholder": "Select DNS provider access",
+    "zone_placeholder": "Select domain",
+    "custom_domain_placeholder": "Enter domain (e.g. example.com)",
+    "query_button": "Query",
+    "refresh_zones": "Refresh Zones"
+  },
+
+  "filter": {
+    "keyword_placeholder": "Search host / value / remark",
+    "type_placeholder": "Record type"
+  },
+
+  "props": {
+    "name": "Host",
+    "name_tooltip": "Use @ for root domain, or www for www.example.com",
+    "type": "Type",
+    "value": "Value",
+    "value_placeholder": "Enter record value (IP, hostname, or TXT string)",
+    "ttl": "TTL",
+    "ttl_auto": "Auto",
+    "priority": "Priority",
+    "line": "Line",
+    "line_placeholder": "Leave empty for default line",
+    "proxied": "Proxy",
+    "proxied_on": "Proxied",
+    "proxied_off": "DNS Only",
+    "enabled": "Status",
+    "status_enabled": "Enabled",
+    "status_disabled": "Paused",
+    "remark": "Remark",
+    "remark_placeholder": "Optional note",
+    "extra": "Details",
+    "actions": "Actions"
+  },
+
+  "action": {
+    "create": {
+      "button": "Add Record"
+    },
+    "delete": {
+      "title": "Delete DNS record {{name}}?",
+      "content": "Type: {{type}}, Value: {{value}}"
+    }
+  },
+
+  "modal": {
+    "create_title": "Add DNS Record",
+    "edit_title": "Edit DNS Record"
+  },
+
+  "empty": {
+    "no_access_title": "No DNS provider credentials",
+    "no_access_desc": "Please add a DNS provider credential in Access Management first.",
+    "add_access_button": "Add DNS Access",
+    "select_domain_title": "Select or enter a domain",
+    "select_domain_desc": "Choose a hosted zone or type a domain name to query records.",
+    "no_records_title": "No DNS records",
+    "no_records_desc": "No matching DNS records were found for this domain."
+  },
+
+  "unsupported": {
+    "title": "Generic DNS record management is not supported for this provider"
+  }
+}

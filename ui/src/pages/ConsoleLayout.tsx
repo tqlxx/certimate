@@ -14,6 +14,7 @@ import {
   IconMenu2,
   IconPower,
   IconSettings,
+  IconWorld,
 } from "@tabler/icons-react";
 import { Alert, Button, Drawer, Layout, Menu, type MenuProps, theme } from "antd";
 
@@ -38,7 +39,7 @@ const ConsoleLayout = () => {
 
   const handleLogoutClick = () => {
     auth.clear();
-    navigate("/login");
+    navigate("/login?logged_out=1");
   };
 
   const handleDocumentClick = () => {
@@ -177,6 +178,7 @@ const SiderMenu = memo(({ collapsed, onSelect }: { collapsed?: boolean; onSelect
   const MENU_KEY_HOME = "/";
   const MENU_KEY_WORKFLOWS = "/workflows";
   const MENU_KEY_CERTIFICATES = "/certificates";
+  const MENU_KEY_DNS = "/dns";
   const MENU_KEY_ACCESSES = "/accesses";
   const MENU_KEY_PRESETS = "/presets";
   const MENU_KEY_SETTINGS = "/settings";
@@ -185,6 +187,7 @@ const SiderMenu = memo(({ collapsed, onSelect }: { collapsed?: boolean; onSelect
       [MENU_KEY_HOME, "dashboard.page.heading", <IconHome size="1em" />],
       [MENU_KEY_WORKFLOWS, "workflow.page.heading", <IconHierarchy3 size="1em" />],
       [MENU_KEY_CERTIFICATES, "certificate.page.heading", <IconCertificate size="1em" />],
+      [MENU_KEY_DNS, "dns.page.heading", <IconWorld size="1em" />],
       [MENU_KEY_ACCESSES, "access.page.heading", <IconFingerprint size="1em" />],
       [MENU_KEY_PRESETS, "preset.page.heading", <IconCodeDots size="1em" />],
       [MENU_KEY_SETTINGS, "settings.page.heading", <IconSettings size="1em" />],

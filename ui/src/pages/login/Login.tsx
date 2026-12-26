@@ -1,27 +1,133 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
-import { IconArrowRight, IconLock, IconMail } from "@tabler/icons-react";
-import { App, Button, Card, Divider, Form, Input, Space } from "antd";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { IconArrowRight, IconLock, IconLogin, IconMail } from "@tabler/icons-react";
+import { Alert, App, Button, Card, Divider, Form, Input, Space, Spin, Typography } from "antd";
 import { createSchemaFieldRule } from "antd-zod";
 import { z } from "zod";
 
+import { exchangeCasdoorTicket, getCasdoorConfig } from "@/api/auth";
 import AppDocument from "@/components/AppDocument";
 import AppLocale from "@/components/AppLocale";
 import AppTheme from "@/components/AppTheme";
 import AppVersion from "@/components/AppVersion";
 import { useAntdForm, useBrowserTheme } from "@/hooks";
-import { authWithPassword } from "@/repository/admin";
+import { authWithPassword, getAuthStore } from "@/repository/admin";
 import { unwrapErrMsg } from "@/utils/error";
 import { withBasePath } from "@/utils/url";
 
+const getCombinedParam = (hashParams: URLSearchParams, key: string): string | null => {
+  const fromHash = hashParams.get(key);
+  if (fromHash !== null) {
+    return fromHash;
+  }
+  const searchParams = new URLSearchParams(window.location.search);
+  return searchParams.get(key);
+};
+
 const Login = () => {
-  const navigage = useNavigate();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const { t } = useTranslation();
 
   const { notification } = App.useApp();
   const { theme: browserTheme } = useBrowserTheme();
+
+  const isLocalMode = getCombinedParam(searchParams, "local") === "1";
+  const casdoorTicket = getCombinedParam(searchParams, "casdoor_ticket");
+  const casdoorErrorParam = getCombinedParam(searchParams, "casdoor_error");
+  const isLoggedOut = getCombinedParam(searchParams, "logged_out") === "1";
+
+  const [ssoMode, setSsoMode] = useState<"checking" | "redirecting" | "exchanging" | "logged_out" | "error" | "local">(() => {
+    if (casdoorTicket) return "exchanging";
+    if (isLocalMode) return "local";
+    if (casdoorErrorParam) return "error";
+    if (isLoggedOut) return "logged_out";
+    return "checking";
+  });
+  const [ssoError, setSsoError] = useState<string | null>(casdoorErrorParam);
+  const [ssoEnabled, setSsoEnabled] = useState<boolean>(true);
+  const effectRanRef = useRef<string>("");
+
+  const redirectToCasdoor = () => {
+    window.location.href = withBasePath("/api/auth/casdoor/login");
+  };
+
+  const switchToLocalLogin = () => {
+    setSsoError(null);
+    setSsoMode("local");
+    setSearchParams({ local: "1" }, { replace: true });
+  };
+
+  useEffect(() => {
+    const key = `${isLocalMode}|${casdoorTicket ?? ""}|${casdoorErrorParam ?? ""}|${isLoggedOut}`;
+    if (effectRanRef.current === key) {
+      return;
+    }
+    effectRanRef.current = key;
+
+    if (casdoorTicket) {
+      setSsoMode("exchanging");
+      setSsoError(null);
+      exchangeCasdoorTicket(casdoorTicket)
+        .then((res) => {
+          getAuthStore().save(res.data.token, res.data.record as never);
+          navigate("/", { replace: true });
+        })
+        .catch((err) => {
+          setSsoError(unwrapErrMsg(err));
+          setSsoMode("error");
+        });
+      return;
+    }
+
+    if (isLocalMode) {
+      setSsoMode("local");
+      getCasdoorConfig()
+        .then((res) => setSsoEnabled(res.data.enabled))
+        .catch(() => setSsoEnabled(false));
+      return;
+    }
+
+    if (casdoorErrorParam) {
+      setSsoError(casdoorErrorParam);
+      setSsoMode("error");
+      return;
+    }
+
+    if (isLoggedOut) {
+      setSsoMode("logged_out");
+      getCasdoorConfig()
+        .then((res) => {
+          setSsoEnabled(res.data.enabled);
+          if (!res.data.enabled) {
+            setSsoMode("local");
+          }
+        })
+        .catch(() => {
+          setSsoEnabled(false);
+          setSsoMode("local");
+        });
+      return;
+    }
+
+    setSsoMode("checking");
+    getCasdoorConfig()
+      .then((res) => {
+        setSsoEnabled(res.data.enabled);
+        if (res.data.enabled) {
+          setSsoMode("redirecting");
+          redirectToCasdoor();
+        } else {
+          setSsoMode("local");
+        }
+      })
+      .catch(() => {
+        setSsoEnabled(false);
+        setSsoMode("local");
+      });
+  }, [isLocalMode, casdoorTicket, casdoorErrorParam, isLoggedOut, navigate]);
 
   const bgStyle = useMemo<React.CSSProperties>(() => {
     let svg = "";
@@ -57,7 +163,7 @@ const Login = () => {
     onSubmit: async (values) => {
       try {
         await authWithPassword(values.username, values.password);
-        await navigage("/");
+        await navigate("/");
       } catch (err) {
         notification.error({ title: t("common.text.request_error"), description: unwrapErrMsg(err) });
 
@@ -65,6 +171,98 @@ const Login = () => {
       }
     },
   });
+
+  const renderBody = () => {
+    if (ssoMode === "checking" || ssoMode === "redirecting" || ssoMode === "exchanging") {
+      const tipKey = ssoMode === "exchanging" ? "login.casdoor.exchanging" : ssoMode === "redirecting" ? "login.casdoor.redirecting" : "login.casdoor.checking";
+      return (
+        <div className="flex flex-col items-center gap-6 py-6 text-center">
+          <Spin size="large" />
+          <Typography.Text type="secondary">{t(tipKey)}</Typography.Text>
+          {ssoMode !== "exchanging" && (
+            <div className="flex w-full flex-col gap-3">
+              <Button block type="primary" icon={<IconLogin size="1.25em" />} size="large" onClick={redirectToCasdoor}>
+                {t("login.casdoor.button")}
+              </Button>
+              <Button block type="link" onClick={switchToLocalLogin}>
+                {t("login.casdoor.use_local")}
+              </Button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (ssoMode === "error") {
+      return (
+        <div className="flex flex-col gap-6">
+          <Alert showIcon title={t("login.casdoor.error_title")} description={ssoError} type="error" />
+          <div className="flex flex-col gap-3">
+            <Button block type="primary" icon={<IconLogin size="1.25em" />} size="large" onClick={redirectToCasdoor}>
+              {t("login.casdoor.retry_button")}
+            </Button>
+            <Button block type="link" onClick={switchToLocalLogin}>
+              {t("login.casdoor.use_local")}
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
+    if (ssoMode === "logged_out") {
+      return (
+        <div className="flex flex-col items-center gap-6 py-2 text-center">
+          <Typography.Text type="secondary">{t("login.casdoor.logged_out")}</Typography.Text>
+          <div className="flex w-full flex-col gap-3">
+            <Button block type="primary" icon={<IconLogin size="1.25em" />} size="large" onClick={redirectToCasdoor}>
+              {t("login.casdoor.button")}
+            </Button>
+            <Button block type="link" onClick={switchToLocalLogin}>
+              {t("login.casdoor.use_local")}
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <>
+        <Form {...formProps} form={formInst} disabled={formPending} layout="vertical" validateTrigger="onBlur">
+          <Form.Item name="username" label={t("login.form.username.label")} rules={[formRule]}>
+            <Space.Compact block>
+              <Space.Addon>
+                <IconMail size="1.25em" />
+              </Space.Addon>
+              <Input autoComplete="new-password" autoFocus placeholder={t("login.form.username.placeholder")} size="large" />
+            </Space.Compact>
+          </Form.Item>
+
+          <Form.Item name="password" label={t("login.form.password.label")} rules={[formRule]}>
+            <Space.Compact block>
+              <Space.Addon>
+                <IconLock size="1.25em" />
+              </Space.Addon>
+              <Input.Password autoComplete="new-password" placeholder={t("login.form.password.placeholder")} size="large" />
+            </Space.Compact>
+          </Form.Item>
+
+          <Form.Item className="mt-8 mb-0">
+            <Button block type="primary" htmlType="submit" icon={<IconArrowRight size="1.25em" />} iconPlacement="end" loading={formPending} size="large">
+              {t("login.form.submit.button")}
+            </Button>
+          </Form.Item>
+        </Form>
+
+        {ssoEnabled && (
+          <div className="mt-4 text-center">
+            <Button block type="default" icon={<IconLogin size="1.25em" />} size="large" onClick={redirectToCasdoor}>
+              {t("login.casdoor.button")}
+            </Button>
+          </div>
+        )}
+      </>
+    );
+  };
 
   return (
     <>
@@ -77,31 +275,7 @@ const Login = () => {
               <img src={withBasePath("/logo.svg")} className="w-16" />
             </div>
 
-            <Form {...formProps} form={formInst} disabled={formPending} layout="vertical" validateTrigger="onBlur">
-              <Form.Item name="username" label={t("login.form.username.label")} rules={[formRule]}>
-                <Space.Compact block>
-                  <Space.Addon>
-                    <IconMail size="1.25em" />
-                  </Space.Addon>
-                  <Input autoComplete="new-password" autoFocus placeholder={t("login.form.username.placeholder")} size="large" />
-                </Space.Compact>
-              </Form.Item>
-
-              <Form.Item name="password" label={t("login.form.password.label")} rules={[formRule]}>
-                <Space.Compact block>
-                  <Space.Addon>
-                    <IconLock size="1.25em" />
-                  </Space.Addon>
-                  <Input.Password autoComplete="new-password" placeholder={t("login.form.password.placeholder")} size="large" />
-                </Space.Compact>
-              </Form.Item>
-
-              <Form.Item className="mt-8 mb-0">
-                <Button block type="primary" htmlType="submit" icon={<IconArrowRight size="1.25em" />} iconPlacement="end" loading={formPending} size="large">
-                  {t("login.form.submit.button")}
-                </Button>
-              </Form.Item>
-            </Form>
+            {renderBody()}
 
             <div className="mt-12">
               <div className="block max-sm:hidden">
