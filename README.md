@@ -101,6 +101,10 @@ This repository ([tqlxx/certimate](https://github.com/tqlxx/certimate)) adds the
 
 ### 1. Casdoor SSO Login
 
+> [!CAUTION]
+> **Security Warning: Certimate does NOT support multi-tenancy!** Every user who signs in via Casdoor SSO receives full PocketBase superuser (`_superusers`) access and can view/modify all certificates, private keys, workflows, and cloud provider credentials.
+> You **MUST configure `CERTIMATE_CASDOOR_ALLOWED_EMAILS`** (allowed email allowlist) when enabling Casdoor SSO. SSO login is strictly blocked if it is unset.
+
 **No real secrets or instance URLs are hardcoded in the repository.** Configure Casdoor strictly via environment variables at runtime:
 
 | Environment Variable | Required | Description |
@@ -108,9 +112,9 @@ This repository ([tqlxx/certimate](https://github.com/tqlxx/certimate)) adds the
 | `CERTIMATE_CASDOOR_ENDPOINT` | Yes | Casdoor server URL, e.g. `https://casdoor.example.com` |
 | `CERTIMATE_CASDOOR_CLIENT_ID` | Yes | Casdoor application Client ID |
 | `CERTIMATE_CASDOOR_CLIENT_SECRET` | Yes | Casdoor application Client Secret |
-| `CERTIMATE_CASDOOR_ENABLED` | No | Explicit toggle (`true`/`false`); when unset, auto-enabled if the three variables above are all set |
+| `CERTIMATE_CASDOOR_ALLOWED_EMAILS` | **Yes** | **Required** comma-separated email allowlist; SSO login is blocked when unset because Certimate does not support multi-tenancy |
+| `CERTIMATE_CASDOOR_ENABLED` | No | Explicit toggle (`true`/`false`); when unset, auto-enabled if endpoint/ID/secret are all set |
 | `CERTIMATE_CASDOOR_REDIRECT_URL` | No | Custom callback URL; defaults to `{scheme}://{host}/api/auth/casdoor/callback` |
-| `CERTIMATE_CASDOOR_ALLOWED_EMAILS` | No | Optional comma-separated email allowlist |
 
 - **Redirect URLs to add in Casdoor**:
   - Production: `https://<your-certimate-domain>/api/auth/casdoor/callback`
@@ -125,9 +129,10 @@ This repository ([tqlxx/certimate](https://github.com/tqlxx/certimate)) adds the
 export CERTIMATE_CASDOOR_ENDPOINT="https://casdoor.example.com"
 export CERTIMATE_CASDOOR_CLIENT_ID="your-client-id"
 export CERTIMATE_CASDOOR_CLIENT_SECRET="your-client-secret"
+# Required: Certimate does not support multi-tenancy; specify allowed emails
+export CERTIMATE_CASDOOR_ALLOWED_EMAILS="admin@example.com"
 # Optional
 # export CERTIMATE_CASDOOR_REDIRECT_URL="https://certimate.example.com/api/auth/casdoor/callback"
-# export CERTIMATE_CASDOOR_ALLOWED_EMAILS="admin@example.com"
 
 chmod +x ./certimate_linux_amd64
 ./certimate_linux_amd64 serve --http 0.0.0.0:8090
@@ -143,6 +148,7 @@ docker run -d \
   -e CERTIMATE_CASDOOR_ENDPOINT="https://casdoor.example.com" \
   -e CERTIMATE_CASDOOR_CLIENT_ID="your-client-id" \
   -e CERTIMATE_CASDOOR_CLIENT_SECRET="your-client-secret" \
+  -e CERTIMATE_CASDOOR_ALLOWED_EMAILS="admin@example.com" \
   -v $(pwd)/data:/app/pb_data \
   certimate/certimate:latest
 ```

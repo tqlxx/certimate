@@ -42,7 +42,7 @@ func (handler *AuthHandler) config(e *core.RequestEvent) error {
 func (handler *AuthHandler) login(e *core.RequestEvent) error {
 	authorizeURL, err := handler.service.BuildAuthorizeURL(e.Request)
 	if err != nil {
-		return e.Redirect(http.StatusFound, "/#/login?local=1&casdoor_error="+url.QueryEscape(err.Error()))
+		return e.Redirect(http.StatusFound, "/#/login?casdoor_error="+url.QueryEscape(err.Error()))
 	}
 	return e.Redirect(http.StatusFound, authorizeURL)
 }

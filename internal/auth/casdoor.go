@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -106,6 +107,9 @@ func NewCasdoorServiceWithConfig(cfg CasdoorConfig) *CasdoorService {
 		tickets: make(map[string]casdoorTicketEntry),
 	}
 	svc.resolveUsr = defaultSuperuserResolver
+	if cfg.Enabled && len(cfg.AllowedEmails) == 0 {
+		slog.Warn("Casdoor SSO is enabled without CERTIMATE_CASDOOR_ALLOWED_EMAILS; Certimate does not support multi-tenancy and SSO login will be blocked until CERTIMATE_CASDOOR_ALLOWED_EMAILS is configured")
+	}
 	return svc
 }
 
@@ -185,6 +189,9 @@ func (s *CasdoorService) BuildAuthorizeURL(req *http.Request) (string, error) {
 	if s.cfg.Endpoint == "" || s.cfg.ClientId == "" || s.cfg.ClientSecret == "" {
 		return "", fmt.Errorf("casdoor sso is not properly configured")
 	}
+	if len(s.cfg.AllowedEmails) == 0 {
+		return "", fmt.Errorf("CERTIMATE_CASDOOR_ALLOWED_EMAILS is required: Certimate does not support multi-tenancy and every SSO user receives superuser access")
+	}
 
 	state, err := generateRandomHex(32)
 	if err != nil {
@@ -243,10 +250,11 @@ func (s *CasdoorService) HandleCallback(ctx context.Context, code, state string)
 		return "", err
 	}
 
-	if len(s.cfg.AllowedEmails) > 0 {
-		if _, allowed := s.cfg.AllowedEmails[email]; !allowed {
-			return "", fmt.Errorf("user %s is not allowed to sign in", email)
-		}
+	if len(s.cfg.AllowedEmails) == 0 {
+		return "", fmt.Errorf("CERTIMATE_CASDOOR_ALLOWED_EMAILS is required: Certimate does not support multi-tenancy")
+	}
+	if _, allowed := s.cfg.AllowedEmails[email]; !allowed {
+		return "", fmt.Errorf("user %s is not allowed to sign in", email)
 	}
 
 	token, record, err := s.resolveUsr(ctx, email)

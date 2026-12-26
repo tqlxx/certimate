@@ -78,10 +78,11 @@ func TestCasdoorOAuthFlowAndReplayProtection(t *testing.T) {
 
 	var resolvedEmail string
 	svc := NewCasdoorServiceWithConfig(CasdoorConfig{
-		Enabled:      true,
-		Endpoint:     mock.URL,
-		ClientId:     "cid",
-		ClientSecret: "csec",
+		Enabled:       true,
+		Endpoint:      mock.URL,
+		ClientId:      "cid",
+		ClientSecret:  "csec",
+		AllowedEmails: map[string]struct{}{"admin@example.com": {}},
 	})
 	svc.resolveUsr = func(_ context.Context, email string) (string, any, error) {
 		resolvedEmail = email
@@ -185,6 +186,86 @@ func TestLoadCasdoorConfigFromEnv(t *testing.T) {
 		cfg := LoadCasdoorConfigFromEnv()
 		if cfg.Enabled {
 			t.Fatalf("expected Enabled=false when CERTIMATE_CASDOOR_ENABLED=false")
+		}
+	})
+}
+
+func TestCasdoorRequiresAllowedEmails(t *testing.T) {
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/login/oauth/access_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok-abc"})
+		case "/api/userinfo":
+			_ = json.NewEncoder(w).Encode(map[string]any{"email": "stranger@example.com"})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer mock.Close()
+
+	req := httptest.NewRequest(http.MethodGet, "https://cert.example.com/api/auth/casdoor/login", nil)
+	req.TLS = &tls.ConnectionState{}
+
+	t.Run("BuildAuthorizeURL fails when AllowedEmails is empty", func(t *testing.T) {
+		svc := NewCasdoorServiceWithConfig(CasdoorConfig{
+			Enabled:      true,
+			Endpoint:     mock.URL,
+			ClientId:     "cid",
+			ClientSecret: "csec",
+		})
+		if _, err := svc.BuildAuthorizeURL(req); err == nil {
+			t.Fatalf("expected error when AllowedEmails is empty")
+		}
+	})
+
+	t.Run("HandleCallback fails when AllowedEmails is empty", func(t *testing.T) {
+		svc := NewCasdoorServiceWithConfig(CasdoorConfig{
+			Enabled:       true,
+			Endpoint:      mock.URL,
+			ClientId:      "cid",
+			ClientSecret:  "csec",
+			AllowedEmails: map[string]struct{}{"admin@example.com": {}},
+		})
+		authURLStr, err := svc.BuildAuthorizeURL(req)
+		if err != nil {
+			t.Fatalf("BuildAuthorizeURL failed: %v", err)
+		}
+		parsed, err := url.Parse(authURLStr)
+		if err != nil {
+			t.Fatalf("invalid authorize URL: %v", err)
+		}
+		state := parsed.Query().Get("state")
+
+		svc.cfg.AllowedEmails = nil
+		if _, err := svc.HandleCallback(context.Background(), "any-code", state); err == nil {
+			t.Fatalf("expected HandleCallback error when AllowedEmails is empty")
+		}
+	})
+
+	t.Run("HandleCallback rejects email not in AllowedEmails", func(t *testing.T) {
+		svc := NewCasdoorServiceWithConfig(CasdoorConfig{
+			Enabled:       true,
+			Endpoint:      mock.URL,
+			ClientId:      "cid",
+			ClientSecret:  "csec",
+			AllowedEmails: map[string]struct{}{"admin@example.com": {}},
+		})
+		svc.resolveUsr = func(_ context.Context, email string) (string, any, error) {
+			t.Fatalf("resolveUsr must not be called for disallowed email %s", email)
+			return "", nil, nil
+		}
+		authURLStr, err := svc.BuildAuthorizeURL(req)
+		if err != nil {
+			t.Fatalf("BuildAuthorizeURL failed: %v", err)
+		}
+		parsed, err := url.Parse(authURLStr)
+		if err != nil {
+			t.Fatalf("invalid authorize URL: %v", err)
+		}
+		state := parsed.Query().Get("state")
+
+		if _, err := svc.HandleCallback(context.Background(), "any-code", state); err == nil {
+			t.Fatalf("expected error for disallowed email")
 		}
 	})
 }

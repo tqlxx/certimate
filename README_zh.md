@@ -101,6 +101,10 @@ docker run -d \
 
 ### 1. Casdoor SSO 单点登录
 
+> [!CAUTION]
+> **安全警告：Certimate 不支持多租户！** 所有通过 Casdoor SSO 登录的用户都会获得完整的 PocketBase 超级管理员（`_superusers`）权限，可查看和修改全部证书、私钥、工作流及云服务商密钥凭证。
+> 启用 Casdoor SSO 时**必须设置 `CERTIMATE_CASDOOR_ALLOWED_EMAILS`（允许登录的邮箱白名单）**；未设置时系统将强制拒绝 SSO 登录。
+
 代码内**不内置任何真实密钥或实例地址**，请通过环境变量在运行环境中配置：
 
 | 环境变量 | 必填 | 说明 |
@@ -108,9 +112,9 @@ docker run -d \
 | `CERTIMATE_CASDOOR_ENDPOINT` | 是 | Casdoor 服务地址，例如 `https://casdoor.example.com` |
 | `CERTIMATE_CASDOOR_CLIENT_ID` | 是 | Casdoor 应用的 Client ID |
 | `CERTIMATE_CASDOOR_CLIENT_SECRET` | 是 | Casdoor 应用的 Client Secret |
-| `CERTIMATE_CASDOOR_ENABLED` | 否 | 显式开关（`true`/`false`）；未设置时，只要上述三项均非空即自动启用 |
+| `CERTIMATE_CASDOOR_ALLOWED_EMAILS` | **是** | **必填**，允许登录的邮箱白名单（英文逗号分隔）；因不支持多租户，未设置时将强制拒绝 SSO 登录 |
+| `CERTIMATE_CASDOOR_ENABLED` | 否 | 显式开关（`true`/`false`）；未设置时，只要上述地址/ID/Secret 三项均非空即自动启用 |
 | `CERTIMATE_CASDOOR_REDIRECT_URL` | 否 | 自定义回调 URL；留空时根据请求协议和 Host 自动生成 |
-| `CERTIMATE_CASDOOR_ALLOWED_EMAILS` | 否 | 允许登录的邮箱白名单（英文逗号分隔）；留空表示不限制 |
 
 - **Casdoor 后台「重定向 URLs」填写格式**：
   - 生产环境：`https://<你的Certimate域名>/api/auth/casdoor/callback`
@@ -125,9 +129,10 @@ docker run -d \
 export CERTIMATE_CASDOOR_ENDPOINT="https://casdoor.example.com"
 export CERTIMATE_CASDOOR_CLIENT_ID="your-client-id"
 export CERTIMATE_CASDOOR_CLIENT_SECRET="your-client-secret"
+# 必填：该软件不支持多租户，必须指定允许登录的邮箱白名单
+export CERTIMATE_CASDOOR_ALLOWED_EMAILS="admin@example.com"
 # 可选
 # export CERTIMATE_CASDOOR_REDIRECT_URL="https://certimate.example.com/api/auth/casdoor/callback"
-# export CERTIMATE_CASDOOR_ALLOWED_EMAILS="admin@example.com"
 
 chmod +x ./certimate_linux_amd64
 ./certimate_linux_amd64 serve --http 0.0.0.0:8090
@@ -143,6 +148,7 @@ docker run -d \
   -e CERTIMATE_CASDOOR_ENDPOINT="https://casdoor.example.com" \
   -e CERTIMATE_CASDOOR_CLIENT_ID="your-client-id" \
   -e CERTIMATE_CASDOOR_CLIENT_SECRET="your-client-secret" \
+  -e CERTIMATE_CASDOOR_ALLOWED_EMAILS="admin@example.com" \
   -v $(pwd)/data:/app/pb_data \
   certimate/certimate:latest
 ```
